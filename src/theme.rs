@@ -115,7 +115,7 @@ impl Theme {
     /// remain available through `value` but are not exposed as colors.
     pub fn from_omarchy_toml(source: &str) -> Result<Self, ThemeError> {
         let table: toml::Table = source
-            .parse()
+            .parse::<toml::Table>()
             .map_err(|error| ThemeError::InvalidToml(error.to_string()))?;
 
         let color_scheme = match table.get("mode").and_then(toml::Value::as_str) {
