@@ -1,22 +1,12 @@
 [package]
 name = "chromista"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.92"
-description = "Adaptive theme discovery and live theme propagation for Rust applications"
+description = "A toolkit-independent color and theme engine for Rust applications"
 license = "MIT"
 repository = "https://github.com/danimesq/Chromista"
-
-[features]
-default = []
-gtk-adapter = ["dep:gtk4", "dep:adw"]
 
 [dependencies]
 dirs = "7.0.0"
 toml = "1.2.3"
-gtk4 = { version = "0.11.5", features = ["v4_14"], optional = true }
-adw = { package = "libadwaita", version = "0.9.2", features = ["v1_5"], optional = true }
-
-[[example]]
-name = "gtk4-live"
-required-features = ["gtk-adapter"]

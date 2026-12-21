@@ -2,26 +2,49 @@ use std::fmt;
 
 /// A validated CSS hexadecimal color.
 ///
-/// Chromista accepts the same hexadecimal lengths used by the Omarchy Media
-/// Writer integration: #RGB, #RRGGBB and #RRGGBBAA.
+/// Supported forms are `#RGB`, `#RGBA`, `#RRGGBB`, and `#RRGGBBAA`.
+/// Values are stored in lowercase to provide a stable canonical form.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct Color(String);
 
 impl Color {
     /// Parse a CSS hexadecimal color.
     pub fn parse(value: &str) -> Option<Self> {
-        let valid_length = matches!(value.len(), 4 | 7 | 9);
-        let valid_digits = value
-            .strip_prefix('#')
-            .is_some_and(|digits| digits.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        let digits = value.strip_prefix('#')?;
+        if !matches!(digits.len(), 3 | 4 | 6 | 8)
+            || !digits.bytes().all(|byte| byte.is_ascii_hexdigit())
+        {
+            return None;
+        }
 
-        (value.starts_with('#') && valid_length && valid_digits)
-            .then(|| Self(value.to_owned()))
+        Some(Self(value.to_ascii_lowercase()))
     }
 
-    /// Return the original CSS value.
+    /// Return the canonical CSS value.
     pub fn as_css(&self) -> &str {
         &self.0
+    }
+
+    /// Return red, green, blue, and alpha channels.
+    pub fn rgba8(&self) -> [u8; 4] {
+        let digits = self.0.trim_start_matches('#');
+        let nibble = |index: usize| {
+            u8::from_str_radix(&digits[index..index + 1], 16)
+                .expect("Color only stores validated hexadecimal digits")
+                * 17
+        };
+        let pair = |index: usize| {
+            u8::from_str_radix(&digits[index..index + 2], 16)
+                .expect("Color only stores validated hexadecimal digits")
+        };
+
+        match digits.len() {
+            3 => [nibble(0), nibble(1), nibble(2), 255],
+            4 => [nibble(0), nibble(1), nibble(2), nibble(3)],
+            6 => [pair(0), pair(2), pair(4), 255],
+            8 => [pair(0), pair(2), pair(4), pair(6)],
+            _ => unreachable!("Color::parse validates the supported lengths"),
+        }
     }
 }
 
@@ -36,15 +59,27 @@ mod tests {
     use super::Color;
 
     #[test]
-    fn accepts_the_hex_lengths_used_by_omarchy() {
-        for value in ["#abc", "#aabbcc", "#aabbccdd"] {
-            assert_eq!(Color::parse(value).unwrap().as_css(), value);
+    fn accepts_all_css_hex_lengths() {
+        for value in ["#abc", "#abcd", "#aabbcc", "#aabbccdd"] {
+            assert!(Color::parse(value).is_some(), "rejected {value}");
         }
     }
 
     #[test]
+    fn canonicalizes_hexadecimal_case() {
+        assert_eq!(Color::parse("#AABBCC").unwrap().as_css(), "#aabbcc");
+    }
+
+    #[test]
+    fn expands_channels_to_rgba8() {
+        assert_eq!(Color::parse("#abc").unwrap().rgba8(), [170, 187, 204, 255]);
+        assert_eq!(Color::parse("#abcd").unwrap().rgba8(), [170, 187, 204, 221]);
+        assert_eq!(Color::parse("#11223344").unwrap().rgba8(), [17, 34, 51, 68]);
+    }
+
+    #[test]
     fn rejects_non_hex_and_unsupported_lengths() {
-        for value in ["red", "abc", "#ab", "#abcd00", "#ggg", "#aabbccdde"] {
+        for value in ["red", "abc", "#ab", "#abcde", "#ggg", "#aabbccdde"] {
             assert!(Color::parse(value).is_none(), "accepted {value}");
         }
     }
