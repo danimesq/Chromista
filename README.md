@@ -53,8 +53,31 @@ println!("{}", theme.palette().to_css_variables());
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-To discover and watch the active Omarchy theme, keep the default
-`provider-omarchy` feature enabled and use `OmarchyProvider`.
+Themes do not need to come from TOML. Build one directly from Rust values:
+
+```rust
+use chromista::{Color, ColorScheme, Theme};
+
+let theme = Theme::builder()
+    .color_scheme(ColorScheme::Dark)
+    .value("name", "Midnight")
+    .color("background", Color::parse("#10131a").unwrap())
+    .color("foreground", Color::parse("#e6eaf2").unwrap())
+    .color("accent", Color::parse("#9bc2ff").unwrap())
+    .build();
+```
+
+For integrations that load palettes from other sources, implement
+`ThemeProvider` and return a `Theme`. This keeps source discovery separate
+from GUI presentation. Omarchy is the first optional provider:
+
+```rust
+use chromista::{OmarchyProvider, ThemeProvider};
+
+let provider = OmarchyProvider::discover()
+    .expect("no active Omarchy theme was found");
+let theme = provider.load_theme()?;
+```
 
 ## Test
 
