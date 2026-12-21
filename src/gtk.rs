@@ -5,6 +5,8 @@
 
 use std::time::Duration;
 
+use gtk4 as gtk;
+
 use crate::{
     ColorScheme, OmarchyProvider, Theme, ThemeEvent, ThemeLoadError, ThemeWatchError,
 };

@@ -3,6 +3,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use adw::prelude::*;
+use gtk4 as gtk;
 use gtk::prelude::*;
 
 use chromista::gtk::{GtkTheme, GtkThemeWatch};
