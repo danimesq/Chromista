@@ -8,9 +8,11 @@ mod theme;
 
 #[cfg(feature = "provider-omarchy")]
 mod omarchy;
+mod provider;
 
 pub use color::Color;
-pub use theme::{ColorScheme, Palette, Theme, ThemeError};
+pub use provider::ThemeProvider;
+pub use theme::{ColorScheme, Palette, Theme, ThemeBuilder, ThemeError};
 
 #[cfg(feature = "provider-omarchy")]
 pub use omarchy::{

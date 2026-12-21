@@ -143,6 +143,14 @@ impl OmarchyProvider {
     }
 }
 
+impl crate::ThemeProvider for OmarchyProvider {
+    type Error = ThemeLoadError;
+
+    fn load_theme(&self) -> Result<Theme, Self::Error> {
+        self.load()
+    }
+}
+
 /// An update emitted by an OmarchyWatcher.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ThemeEvent {

@@ -27,6 +27,27 @@ pub struct Palette {
 }
 
 impl Palette {
+    /// Create an empty palette.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Insert or replace a named color.
+    pub fn insert(&mut self, key: impl Into<String>, color: Color) -> Option<Color> {
+        self.colors.insert(key.into(), color)
+    }
+
+    /// Remove a color by its source key.
+    pub fn remove(&mut self, key: &str) -> Option<Color> {
+        self.colors.remove(key)
+    }
+
+    /// Add one color using builder-style composition.
+    pub fn with_color(mut self, key: impl Into<String>, color: Color) -> Self {
+        self.insert(key, color);
+        self
+    }
+
     /// Return a color by its source key.
     pub fn get(&self, key: &str) -> Option<&Color> {
         self.colors.get(key)
@@ -82,6 +103,11 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// Start constructing a theme independently of any source file format.
+    pub fn builder() -> ThemeBuilder {
+        ThemeBuilder::default()
+    }
+
     /// Parse an Omarchy `colors.toml` document.
     ///
     /// String values are preserved as metadata. Only valid CSS hexadecimal
@@ -92,29 +118,20 @@ impl Theme {
             .parse()
             .map_err(|error| ThemeError::InvalidToml(error.to_string()))?;
 
-        let values: BTreeMap<String, String> = table
-            .iter()
-            .filter_map(|(key, value)| {
-                value.as_str().map(|value| (key.clone(), value.to_owned()))
-            })
-            .collect();
-
-        let color_scheme = match values.get("mode").map(String::as_str) {
+        let color_scheme = match table.get("mode").and_then(toml::Value::as_str) {
             Some("light") => ColorScheme::Light,
             Some("dark") => ColorScheme::Dark,
             _ => ColorScheme::Default,
         };
 
-        let colors = values
-            .iter()
-            .filter_map(|(key, value)| Color::parse(value).map(|color| (key.clone(), color)))
-            .collect();
+        let mut builder = Theme::builder().color_scheme(color_scheme);
+        for (key, value) in &table {
+            if let Some(value) = value.as_str() {
+                builder = builder.value(key, value);
+            }
+        }
 
-        Ok(Self {
-            color_scheme,
-            values,
-            palette: Palette { colors },
-        })
+        Ok(builder.build())
     }
 
     /// Return the requested color scheme.
@@ -140,6 +157,55 @@ impl Theme {
     /// Return the complete validated palette.
     pub fn palette(&self) -> &Palette {
         &self.palette
+    }
+}
+
+/// Builder for source-independent themes.
+///
+/// Values preserve arbitrary source metadata. Values that parse as CSS
+/// hexadecimal colors are also inserted into the validated palette.
+#[derive(Clone, Debug, Default)]
+pub struct ThemeBuilder {
+    color_scheme: ColorScheme,
+    values: BTreeMap<String, String>,
+    palette: Palette,
+}
+
+impl ThemeBuilder {
+    /// Choose the preferred light/dark appearance.
+    pub fn color_scheme(mut self, color_scheme: ColorScheme) -> Self {
+        self.color_scheme = color_scheme;
+        self
+    }
+
+    /// Add arbitrary source metadata, automatically indexing valid hex colors.
+    pub fn value(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        let key = key.into();
+        let value = value.into();
+        if let Some(color) = Color::parse(&value) {
+            self.palette.insert(key.clone(), color);
+        } else {
+            self.palette.remove(&key);
+        }
+        self.values.insert(key, value);
+        self
+    }
+
+    /// Add a validated color directly.
+    pub fn color(mut self, key: impl Into<String>, color: Color) -> Self {
+        let key = key.into();
+        self.values.insert(key.clone(), color.to_string());
+        self.palette.insert(key, color);
+        self
+    }
+
+    /// Finish building the theme.
+    pub fn build(self) -> Theme {
+        Theme {
+            color_scheme: self.color_scheme,
+            values: self.values,
+            palette: self.palette,
+        }
     }
 }
 
@@ -181,6 +247,25 @@ bright_foreground = "#cdd6f4"
 red = "#f38ba8"
 icon_mark = "#cba6f7"
 "##;
+
+    #[test]
+    fn builds_a_theme_without_an_omarchy_file() {
+        let theme = Theme::builder()
+            .color_scheme(ColorScheme::Light)
+            .value("name", "Paper")
+            .value("mode", "custom")
+            .value("background", "#faf7f0")
+            .value("foreground", "#29251f")
+            .build();
+
+        assert_eq!(theme.color_scheme(), ColorScheme::Light);
+        assert_eq!(theme.value("name"), Some("Paper"));
+        assert_eq!(
+            theme.color_ref("background").unwrap().as_css(),
+            "#faf7f0"
+        );
+        assert_eq!(theme.palette().len(), 2);
+    }
 
     #[test]
     fn parses_real_world_omarchy_color_keys_without_gui_mappings() {
