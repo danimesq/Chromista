@@ -104,9 +104,8 @@ fn main() {
             .title("Chromista GTK live theme")
             .default_width(620)
             .default_height(360)
-            .content(&root)
             .build();
-
+        window.set_content(Some(&root));
         window.present();
     });
 
