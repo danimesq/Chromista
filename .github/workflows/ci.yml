@@ -17,5 +17,7 @@ jobs:
           components: rustfmt
       - name: Check formatting
         run: cargo fmt --all -- --check
-      - name: Test color engine
+      - name: Test toolkit-independent color engine
+        run: cargo test --no-default-features --all-targets
+      - name: Test Omarchy provider
         run: cargo test --all-targets
