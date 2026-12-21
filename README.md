@@ -5,17 +5,17 @@ palettes, validates color values, exposes semantic color tokens, and watches
 for live changes. It deliberately does **not** create windows, widgets, or
 depend on a GUI toolkit.
 
-The first provider understands Omarchy's `colors.toml` format. Other providers
-can be added without coupling the engine to GTK, Qt, QML, Slint, or any other
-presentation layer.
+The first parser and optional provider understand Omarchy's `colors.toml`
+format. Other providers can be added without coupling the engine to GTK, Qt,
+QML, Slint, or any other presentation layer.
 
 ## What belongs here
 
 - Validated CSS hexadecimal colors (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`).
 - Theme metadata such as light/dark mode.
 - Named color palettes and source-format values.
-- Omarchy theme discovery through XDG state/config directories.
-- Poll-based live theme watching, including replacement of the active theme.
+- Optional Omarchy theme discovery through XDG state/config directories.
+- Optional polling-based live theme watching, including theme replacement.
 - Toolkit-neutral CSS custom-property export.
 
 GUI widgets, window management, platform surfaces, and GUI-specific theme
@@ -29,28 +29,39 @@ adapters belong in GUI toolkits such as
 chromista = { git = "https://github.com/danimesq/Chromista" }
 ```
 
+To use the color/theme parser without the XDG Omarchy discovery and watcher
+module, disable default features:
+
+```toml
+[dependencies]
+chromista = { git = "https://github.com/danimesq/Chromista", default-features = false }
+```
+
 ```rust
-use chromista::OmarchyProvider;
+use chromista::Theme;
 
-let provider = OmarchyProvider::discover()
-    .expect("no active Omarchy theme was found");
+let theme = Theme::from_omarchy_toml(
+    r##"mode = "dark"
+accent = "#89b4fa"
+background = "#1e1e2e"
+"##,
+)?;
 
-let theme = provider.load()?;
 assert_eq!(theme.value("mode"), Some("dark"));
-
-if let Some(accent) = theme.color_ref("accent") {
-    println!("accent: {accent}");
-}
-
 println!("{}", theme.palette().to_css_variables());
+
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
+
+To discover and watch the active Omarchy theme, keep the default
+`provider-omarchy` feature enabled and use `OmarchyProvider`.
 
 ## Test
 
 ```sh
+cargo fmt --all -- --check
+cargo test --no-default-features
 cargo test
-cargo fmt --check
 ```
 
 Chromista has no GUI dependencies. The color engine can be used by a desktop

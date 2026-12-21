@@ -1,3 +1,5 @@
+#![cfg(feature = "provider-omarchy")]
+
 use std::fs;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
